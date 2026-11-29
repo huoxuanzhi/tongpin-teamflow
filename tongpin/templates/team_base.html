@@ -50,6 +50,9 @@
         <a class="{% if request.url.path.startswith('/team/evaluation') %}active{% endif %}" href="/team/evaluation">
           <i data-lucide="gauge"></i><span>裁判评测</span>
         </a>
+        <a class="{% if request.url.path.startswith('/team/settings') %}active{% endif %}" href="/team/settings">
+          <i data-lucide="settings-2"></i><span>项目设置</span>
+        </a>
         <a href="/team/export.json">
           <i data-lucide="file-json-2"></i><span>证据导出</span>
         </a>

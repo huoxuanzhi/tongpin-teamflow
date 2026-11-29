@@ -124,6 +124,39 @@ class TeamFlowStoreTests(unittest.TestCase):
             task["deviation_percent"],
         )
 
+    def test_project_member_and_task_settings_are_editable(self) -> None:
+        project = self.store.get_project()
+        self.store.update_project_settings(
+            project_id=project["id"],
+            title="新小队",
+            objective="两周内交付可演示版本。",
+            success_criteria="连续演示不中断。",
+            due_at="2026-12-20T18:00",
+        )
+        member = self.store.add_member(name="顾南", role_label="产品")
+        self.store.add_task(
+            project_id=project["id"],
+            title="隐私与授权说明",
+            definition_of_done="形成一页可检查的授权说明。",
+            next_action="整理数据字段清单。",
+            owner_id=member["id"],
+            weight_percent=10,
+            planned_percent=20,
+            due_at="2026-12-15T18:00",
+            keywords="隐私,授权,数据",
+        )
+
+        updated = self.store.get_project()
+        summary = self.store.project_summary()
+
+        self.assertEqual("新小队", updated["title"])
+        self.assertEqual(6, len(summary["tasks"]))
+        self.assertAlmostEqual(
+            1.0,
+            sum(task["weight"] for task in summary["tasks"]),
+            places=4,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -33,6 +33,14 @@
 The demo includes a seeded four-person competition team. It runs entirely locally and
 does not read private WeChat databases.
 
+## Configure the workspace
+
+Open `/team/settings` to change the north-star objective, deadline, success criteria,
+members, task owners, weights, planned progress, acceptance criteria and retrieval
+keywords. Task weights are normalized automatically after edits or when a new task is
+added, and the dashboard's next action is derived from live gaps, pending claims and
+schedule variance.
+
 ## Quick start
 
 ### Python
@@ -61,6 +69,7 @@ docker run --rm -p 8060:8060 -v tongpin-data:/data tongpin-teamflow
 - `/team/tasks/{id}` — synthesized state brief and source evidence ledger
 - `/team/sync` — delivery and acknowledgement receipts for affected roles
 - `/team/evaluation` — retrieval/judge regression metrics
+- `/team/settings` — objective, members, task weights and acceptance criteria
 - `/team/export.json` — full evidence export (`teamflow-evidence-v3`)
 
 ## Architecture

@@ -1,10 +1,13 @@
 {% extends "team_base.html" %}
 {% block title %}作战台 · 同频{% endblock %}
-{% block eyebrow %}青禾校赛小队 / 冲刺第 3 周{% endblock %}
+{% block eyebrow %}{{ summary.project.title }} / 目标冲刺{% endblock %}
 {% block page_title %}今天要推进什么{% endblock %}
 {% block actions %}
 <a class="tf-button ghost" href="/team/inbox">
   <i data-lucide="square-pen"></i>录入沟通
+</a>
+<a class="tf-button ghost" href="/team/settings">
+  <i data-lucide="settings-2"></i>项目设置
 </a>
 <a class="tf-button primary" href="/team/sync">
   <i data-lucide="send"></i>处理 {{ summary.stats.gap_count }} 条同步
@@ -17,7 +20,7 @@
     <h2>{{ summary.project.objective }}</h2>
     <p>{{ summary.project.success_criteria }}</p>
     <div class="tf-objective-meta">
-      <span><i data-lucide="calendar-clock"></i>12 月 18 日 18:00</span>
+      <span><i data-lucide="calendar-clock"></i>{{ summary.project.due_at|bjtime("%m 月 %d 日 %H:%M") }}</span>
       <span><i data-lucide="user-round-check"></i>{{ summary.project.leader_name }} 总负责</span>
       <span><i data-lucide="layers-3"></i>{{ summary.stats.task_count }} 个加权目标</span>
     </div>
@@ -242,15 +245,14 @@
     </div>
     {% endfor %}
     <article class="tf-next-card">
-      <span class="tf-kicker">下一件最该做的事</span>
-      <h3>把“技术 × 运营”的指标决定同步给队长</h3>
-      <p>队长视角仍停留在旧试点口径。先补这一条，避免路演材料与埋点方案分叉。</p>
+      <span class="tf-kicker">{{ summary.focus.kicker }}</span>
+      <h3>{{ summary.focus.title }}</h3>
+      <p>{{ summary.focus.body }}</p>
       <div class="tf-next-meta">
-        <span><i data-lucide="clock-3"></i>已滞后 {{ summary.gaps[0].lag_label if summary.gaps else "0 分钟" }}</span>
-        <span><i data-lucide="users"></i>{{ summary.gaps[0].missing_names if summary.gaps else "全员"}}</span>
+        <span><i data-lucide="{{ summary.focus.meta_icon }}"></i>{{ summary.focus.meta }}</span>
       </div>
-      <a class="tf-button primary small" href="/team/sync">
-        <i data-lucide="radio-tower"></i>生成同步卡
+      <a class="tf-button primary small" href="{{ summary.focus.url }}">
+        <i data-lucide="arrow-right"></i>{{ summary.focus.cta }}
       </a>
     </article>
   </div>

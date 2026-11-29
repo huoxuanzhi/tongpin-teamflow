@@ -50,6 +50,18 @@ waiting = stakeholders - participants - acknowledged members
 
 Delivery alone does not close the gap. `acknowledged_at` does.
 
+## Workspace configuration
+
+Project objectives, members, task ownership, weights, planned progress and retrieval
+keywords are editable from `/team/settings`. Saving task settings normalizes weights
+to 100%, keeping the earned-value calculation stable after structural changes.
+
+The dashboard focus item is computed in this order:
+
+1. unresolved information gap;
+2. pending evidence claim;
+3. task with the largest negative plan variance.
+
 ## Regression evaluation
 
 The evaluation covers:

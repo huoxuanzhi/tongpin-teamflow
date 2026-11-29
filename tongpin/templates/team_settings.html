@@ -1,0 +1,148 @@
+{% extends "team_base.html" %}
+{% block title %}项目设置 · 同频{% endblock %}
+{% block eyebrow %}工作区配置 / 目标、成员与权重{% endblock %}
+{% block page_title %}把任务目标设清楚{% endblock %}
+{% block actions %}
+<a class="tf-button ghost" href="/team">
+  <i data-lucide="arrow-left"></i>返回作战台
+</a>
+{% endblock %}
+{% block content %}
+<section class="tf-settings-hero">
+  <div>
+    <span class="tf-kicker"><i data-lucide="sliders-horizontal"></i>当前工作区</span>
+    <h2>{{ project.title }}</h2>
+    <p>目标、验收口径、负责人和权重会直接决定证据如何计入进度。修改任务权重后，系统会自动归一化为 100%。</p>
+  </div>
+  <div class="tf-settings-summary">
+    <span><strong>{{ members|length }}</strong>成员</span>
+    <span><strong>{{ tasks|length }}</strong>任务</span>
+    <span><strong>{{ tasks|map(attribute='weight_percent')|sum }}%</strong>权重合计</span>
+  </div>
+</section>
+
+<section class="tf-panel">
+  <div class="tf-panel-head">
+    <div>
+      <span class="tf-kicker">北极星</span>
+      <h2>项目目标与验收口径</h2>
+    </div>
+  </div>
+  <form class="tf-settings-form" method="post" action="/team/settings/project">
+    <label>
+      <span>项目名称</span>
+      <input name="title" maxlength="80" required value="{{ project.title }}">
+    </label>
+    <label>
+      <span>截止时间</span>
+      <input name="due_at" type="datetime-local" required value="{{ project.due_at[:16] }}">
+    </label>
+    <label class="span-2">
+      <span>北极星目标</span>
+      <textarea name="objective" rows="3" maxlength="500" required>{{ project.objective }}</textarea>
+    </label>
+    <label class="span-2">
+      <span>成功标准</span>
+      <textarea name="success_criteria" rows="3" maxlength="1000">{{ project.success_criteria }}</textarea>
+    </label>
+    <div class="span-2 form-actions">
+      <button class="tf-button primary" type="submit"><i data-lucide="save"></i>保存项目目标</button>
+    </div>
+  </form>
+</section>
+
+<div class="tf-settings-grid">
+  <section class="tf-panel">
+    <div class="tf-panel-head">
+      <div>
+        <span class="tf-kicker">成员</span>
+        <h2>小队角色</h2>
+      </div>
+      <span class="tf-count-badge">{{ members|length }}</span>
+    </div>
+    <div class="tf-member-list">
+      {% for member in members %}
+      <div class="tf-member-row">
+        <span class="tf-avatar small {{ member.color }}">{{ member.initials }}</span>
+        <div><strong>{{ member.name }}</strong><small>{{ member.role_label }}</small></div>
+        <span>{{ "队长" if member.id == project.leader_id else "成员" }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <form class="tf-inline-add" method="post" action="/team/settings/members">
+      <input name="name" maxlength="30" required placeholder="成员姓名">
+      <input name="role_label" maxlength="30" required placeholder="角色，如技术">
+      <button class="tf-button primary small" type="submit"><i data-lucide="user-plus"></i>添加</button>
+    </form>
+  </section>
+
+  <section class="tf-panel">
+    <div class="tf-panel-head">
+      <div>
+        <span class="tf-kicker">新任务</span>
+        <h2>增加一条可验收战线</h2>
+      </div>
+    </div>
+    <form class="tf-new-task-form" method="post" action="/team/settings/tasks/new">
+      <label><span>任务名称</span><input name="title" maxlength="100" required placeholder="例如：隐私授权与合规说明"></label>
+      <label><span>负责人</span>
+        <select name="owner_id" required>
+          {% for member in members %}<option value="{{ member.id }}">{{ member.name }} · {{ member.role_label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="span-2"><span>完成定义</span><textarea name="definition_of_done" rows="2" required placeholder="写出可检查的完成标准"></textarea></label>
+      <label class="span-2"><span>下一步动作</span><input name="next_action" maxlength="500" placeholder="当前最具体的下一步"></label>
+      <label><span>初始权重 %</span><input name="weight_percent" type="number" min="1" max="100" value="10" required></label>
+      <label><span>计划完成 %</span><input name="planned_percent" type="number" min="0" max="100" value="0" required></label>
+      <label><span>截止时间</span><input name="due_at" type="datetime-local"></label>
+      <label><span>匹配关键词</span><input name="keywords" placeholder="用逗号分隔"></label>
+      <div class="span-2 form-actions">
+        <button class="tf-button primary" type="submit"><i data-lucide="plus"></i>添加任务</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<section class="tf-panel" id="tasks">
+  <div class="tf-panel-head">
+    <div>
+      <span class="tf-kicker">任务树</span>
+      <h2>负责人、权重与验收口径</h2>
+    </div>
+    <span class="tf-settings-hint">权重会按相对比例自动归一化</span>
+  </div>
+  <form method="post" action="/team/settings/tasks" class="tf-task-settings">
+    {% for task in tasks %}
+    <details class="tf-task-setting-row" {% if loop.first %}open{% endif %}>
+      <summary>
+        <span class="tf-task-index">{{ "%02d"|format(loop.index) }}</span>
+        <span><strong>{{ task.title }}</strong><small>{{ task.owner_name }} · {{ task.weight_percent }}% 权重 · 计划 {{ task.planned_percent }}%</small></span>
+        <i data-lucide="chevron-down"></i>
+      </summary>
+      <input type="hidden" name="task_ids" value="{{ task.id }}">
+      <div class="tf-task-setting-body">
+        <label class="span-2"><span>任务名称</span><input name="title_{{ task.id }}" maxlength="100" required value="{{ task.title }}"></label>
+        <label><span>负责人</span>
+          <select name="owner_{{ task.id }}">
+            {% for member in members %}
+            <option value="{{ member.id }}" {% if member.id == task.owner_id %}selected{% endif %}>{{ member.name }} · {{ member.role_label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label><span>权重 %</span><input name="weight_{{ task.id }}" type="number" min="1" max="100" value="{{ task.weight_percent }}"></label>
+        <label><span>计划完成 %</span><input name="planned_{{ task.id }}" type="number" min="0" max="100" value="{{ task.planned_percent }}"></label>
+        <label><span>截止时间</span><input name="due_{{ task.id }}" type="datetime-local" value="{{ task.due_at[:16] }}"></label>
+        <label class="span-2"><span>完成定义</span><textarea name="definition_{{ task.id }}" rows="2" required>{{ task.definition_of_done }}</textarea></label>
+        <label class="span-2"><span>下一步动作</span><input name="next_{{ task.id }}" value="{{ task.next_action }}"></label>
+        <label class="span-2"><span>匹配关键词</span><input name="keywords_{{ task.id }}" value="{{ task.keywords|join(', ') }}"></label>
+      </div>
+    </details>
+    {% endfor %}
+    <div class="tf-settings-save">
+      <span>保存后，所有任务权重会按当前相对比例重新计算为 100%。</span>
+      <button class="tf-button primary" type="submit"><i data-lucide="save"></i>保存全部任务</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
+

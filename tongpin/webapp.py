@@ -122,6 +122,130 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             page_title=task["title"],
         )
 
+    @app.get("/team/settings", response_class=HTMLResponse)
+    def settings(request: Request) -> HTMLResponse:
+        return render(
+            request,
+            "team_settings.html",
+            project=store.get_project(),
+            members=store.list_members(),
+            tasks=store.list_tasks(),
+            page_title="项目设置",
+        )
+
+    @app.post("/team/settings/project")
+    def settings_project(
+        title: str = Form(...),
+        objective: str = Form(...),
+        success_criteria: str = Form(""),
+        due_at: str = Form(...),
+    ) -> RedirectResponse:
+        project = store.get_project()
+        if project is None:
+            return redirect("/team/settings", error="项目不存在。")
+        try:
+            store.update_project_settings(
+                project_id=str(project["id"]),
+                title=title,
+                objective=objective,
+                success_criteria=success_criteria,
+                due_at=due_at,
+            )
+        except ValueError as exc:
+            return redirect("/team/settings", error=str(exc))
+        return redirect("/team/settings", "项目目标已更新。")
+
+    @app.post("/team/settings/tasks")
+    async def settings_tasks(request: Request) -> RedirectResponse:
+        project = store.get_project()
+        if project is None:
+            return redirect("/team/settings", error="项目不存在。")
+        form = await request.form()
+        task_ids = [str(item) for item in form.getlist("task_ids")]
+        payload = []
+        try:
+            for task_id in task_ids:
+                payload.append(
+                    {
+                        "id": task_id,
+                        "title": str(form.get(f"title_{task_id}") or ""),
+                        "definition_of_done": str(
+                            form.get(f"definition_{task_id}") or ""
+                        ),
+                        "next_action": str(
+                            form.get(f"next_{task_id}") or ""
+                        ),
+                        "owner_id": str(
+                            form.get(f"owner_{task_id}") or ""
+                        ),
+                        "weight": float(
+                            form.get(f"weight_{task_id}") or 0
+                        ),
+                        "planned_progress": (
+                            float(form.get(f"planned_{task_id}") or 0)
+                            / 100
+                        ),
+                        "due_at": str(form.get(f"due_{task_id}") or ""),
+                        "keywords": str(
+                            form.get(f"keywords_{task_id}") or ""
+                        ),
+                    }
+                )
+            store.update_task_settings(
+                project_id=str(project["id"]),
+                tasks=payload,
+            )
+        except (TypeError, ValueError) as exc:
+            return redirect("/team/settings", error=str(exc))
+        return redirect("/team/settings", "任务参数已保存并归一化。")
+
+    @app.post("/team/settings/members")
+    def settings_member(
+        name: str = Form(...),
+        role_label: str = Form(...),
+    ) -> RedirectResponse:
+        try:
+            member = store.add_member(name=name, role_label=role_label)
+        except ValueError as exc:
+            return redirect("/team/settings", error=str(exc))
+        return redirect(
+            "/team/settings",
+            f"已添加成员 {member['name']}。",
+        )
+
+    @app.post("/team/settings/tasks/new")
+    def settings_task_new(
+        title: str = Form(...),
+        definition_of_done: str = Form(...),
+        next_action: str = Form(""),
+        owner_id: str = Form(...),
+        weight_percent: float = Form(10),
+        planned_percent: float = Form(0),
+        due_at: str = Form(""),
+        keywords: str = Form(""),
+    ) -> RedirectResponse:
+        project = store.get_project()
+        if project is None:
+            return redirect("/team/settings", error="项目不存在。")
+        try:
+            task = store.add_task(
+                project_id=str(project["id"]),
+                title=title,
+                definition_of_done=definition_of_done,
+                next_action=next_action,
+                owner_id=owner_id,
+                weight_percent=weight_percent,
+                planned_percent=planned_percent,
+                due_at=due_at,
+                keywords=keywords,
+            )
+        except ValueError as exc:
+            return redirect("/team/settings", error=str(exc))
+        return redirect(
+            "/team/settings",
+            f"已添加任务 {task['title']}，权重已重新归一化。",
+        )
+
     @app.get("/team/inbox", response_class=HTMLResponse)
     def inbox(request: Request, thread_id: str = "") -> HTMLResponse:
         threads = store.list_threads()

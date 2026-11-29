@@ -47,6 +47,35 @@ class WebAppTests(unittest.TestCase):
         payload = json.loads(exported.text)
         self.assertEqual("teamflow-evidence-v3", payload["schema"])
 
+    def test_settings_update_project_and_add_member(self) -> None:
+        page = self.client.get("/team/settings")
+        self.assertEqual(200, page.status_code)
+        self.assertIn("项目目标与验收口径", page.text)
+
+        updated = self.client.post(
+            "/team/settings/project",
+            data={
+                "title": "公开版测试小队",
+                "objective": "完成设置页闭环。",
+                "success_criteria": "保存后首页同步更新。",
+                "due_at": "2026-12-30T18:00",
+            },
+            follow_redirects=True,
+        )
+        self.assertIn("项目目标已更新", updated.text)
+        member = self.client.post(
+            "/team/settings/members",
+            data={"name": "新成员", "role_label": "研究"},
+            follow_redirects=True,
+        )
+        self.assertIn("已添加成员", member.text)
+        self.assertTrue(
+            any(
+                item["name"] == "新成员"
+                for item in self.app.state.store.list_members()
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

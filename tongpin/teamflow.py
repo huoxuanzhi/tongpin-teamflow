@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -27,6 +28,10 @@ from .team_retrieval import (
 
 
 LOGGER = logging.getLogger("tongpin.teamflow")
+
+
+def _new_id(prefix: str) -> str:
+    return f"{prefix}_{secrets.token_urlsafe(10)}"
 
 
 TEAM_SCHEMA = """
@@ -888,6 +893,237 @@ class TeamFlowStore:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def update_project_settings(
+        self,
+        *,
+        project_id: str,
+        title: str,
+        objective: str,
+        success_criteria: str,
+        due_at: str,
+    ) -> None:
+        clean_title = " ".join(title.split())[:80]
+        clean_objective = " ".join(objective.split())[:500]
+        clean_criteria = " ".join(success_criteria.split())[:1000]
+        clean_due = " ".join(due_at.split())[:40]
+        if not clean_title or not clean_objective or not clean_due:
+            raise ValueError("项目名称、北极星目标和截止时间不能为空。")
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE tf_projects
+                SET title = ?, objective = ?, success_criteria = ?, due_at = ?
+                WHERE id = ?
+                """,
+                (
+                    clean_title,
+                    clean_objective,
+                    clean_criteria,
+                    clean_due,
+                    project_id,
+                ),
+            )
+        if not cursor.rowcount:
+            raise ValueError("项目不存在。")
+
+    def add_member(
+        self,
+        *,
+        name: str,
+        role_label: str,
+    ) -> dict[str, Any]:
+        clean_name = " ".join(name.split())[:30]
+        clean_role = " ".join(role_label.split())[:30]
+        if not clean_name or not clean_role:
+            raise ValueError("成员姓名和角色不能为空。")
+        colors = ["coral", "blue", "violet", "green", "amber", "teal"]
+        member_id = _new_id("m")
+        with self._connect() as connection:
+            count = int(
+                connection.execute(
+                    "SELECT COUNT(*) AS count FROM tf_members"
+                ).fetchone()["count"]
+            )
+            connection.execute(
+                """
+                INSERT INTO tf_members (
+                    id, name, role_label, initials, color, status_text
+                ) VALUES (?, ?, ?, ?, ?, '在线')
+                """,
+                (
+                    member_id,
+                    clean_name,
+                    clean_role,
+                    clean_name[:2],
+                    colors[count % len(colors)],
+                ),
+            )
+        return {
+            "id": member_id,
+            "name": clean_name,
+            "role_label": clean_role,
+        }
+
+    @staticmethod
+    def _normalize_task_weights(
+        connection: sqlite3.Connection,
+        project_id: str,
+    ) -> None:
+        rows = connection.execute(
+            """
+            SELECT id, weight FROM tf_tasks
+            WHERE project_id = ? ORDER BY ordinal
+            """,
+            (project_id,),
+        ).fetchall()
+        total = sum(max(0.0, float(row["weight"] or 0)) for row in rows)
+        if not rows or total <= 0:
+            return
+        for row in rows:
+            weight = max(0.0, float(row["weight"] or 0)) / total
+            connection.execute(
+                "UPDATE tf_tasks SET weight = ? WHERE id = ?",
+                (round(weight, 6), row["id"]),
+            )
+
+    def update_task_settings(
+        self,
+        *,
+        project_id: str,
+        tasks: list[dict[str, Any]],
+    ) -> None:
+        if not tasks:
+            raise ValueError("至少需要一个任务。")
+        with self._connect() as connection:
+            existing = {
+                str(row["id"])
+                for row in connection.execute(
+                    "SELECT id FROM tf_tasks WHERE project_id = ?",
+                    (project_id,),
+                )
+            }
+            for task in tasks:
+                task_id = str(task.get("id") or "")
+                if task_id not in existing:
+                    raise ValueError("任务不属于当前项目。")
+                title = " ".join(str(task.get("title") or "").split())[:100]
+                definition = " ".join(
+                    str(task.get("definition_of_done") or "").split()
+                )[:1000]
+                next_action = " ".join(
+                    str(task.get("next_action") or "").split()
+                )[:500]
+                owner_id = str(task.get("owner_id") or "")
+                due_at = " ".join(str(task.get("due_at") or "").split())[:40]
+                weight = max(0.0, float(task.get("weight") or 0))
+                planned = max(
+                    0.0,
+                    min(1.0, float(task.get("planned_progress") or 0)),
+                )
+                keywords = [
+                    " ".join(str(item).split())
+                    for item in str(task.get("keywords") or "").split(",")
+                    if str(item).strip()
+                ][:20]
+                if not title or not definition or not owner_id or weight <= 0:
+                    raise ValueError("任务名称、验收定义、负责人和权重不能为空。")
+                owner = connection.execute(
+                    "SELECT id FROM tf_members WHERE id = ?",
+                    (owner_id,),
+                ).fetchone()
+                if owner is None:
+                    raise ValueError("任务负责人不存在。")
+                connection.execute(
+                    """
+                    UPDATE tf_tasks
+                    SET title = ?, definition_of_done = ?, next_action = ?,
+                        owner_id = ?, due_at = ?, weight = ?,
+                        planned_progress = ?, keywords_json = ?
+                    WHERE id = ? AND project_id = ?
+                    """,
+                    (
+                        title,
+                        definition,
+                        next_action,
+                        owner_id,
+                        due_at,
+                        weight,
+                        planned,
+                        json.dumps(keywords, ensure_ascii=False),
+                        task_id,
+                        project_id,
+                    ),
+                )
+            self._normalize_task_weights(connection, project_id)
+
+    def add_task(
+        self,
+        *,
+        project_id: str,
+        title: str,
+        definition_of_done: str,
+        next_action: str,
+        owner_id: str,
+        weight_percent: float,
+        planned_percent: float,
+        due_at: str,
+        keywords: str,
+    ) -> dict[str, Any]:
+        clean_title = " ".join(title.split())[:100]
+        clean_definition = " ".join(definition_of_done.split())[:1000]
+        clean_action = " ".join(next_action.split())[:500]
+        clean_due = " ".join(due_at.split())[:40]
+        weight = max(0.0, float(weight_percent)) / 100
+        planned = max(0.0, min(100.0, float(planned_percent))) / 100
+        if not clean_title or not clean_definition or not owner_id:
+            raise ValueError("任务名称、验收定义和负责人不能为空。")
+        task_id = _new_id("t")
+        with self._connect() as connection:
+            owner = connection.execute(
+                "SELECT id FROM tf_members WHERE id = ?",
+                (owner_id,),
+            ).fetchone()
+            if owner is None:
+                raise ValueError("负责人不存在。")
+            ordinal = int(
+                connection.execute(
+                    """
+                    SELECT COALESCE(MAX(ordinal), 0) + 1 AS ordinal
+                    FROM tf_tasks WHERE project_id = ?
+                    """,
+                    (project_id,),
+                ).fetchone()["ordinal"]
+            )
+            keyword_list = [
+                " ".join(str(item).split())
+                for item in str(keywords or "").split(",")
+                if str(item).strip()
+            ][:20]
+            connection.execute(
+                """
+                INSERT INTO tf_tasks (
+                    id, project_id, title, definition_of_done, next_action,
+                    owner_id, weight, ordinal, due_at, keywords_json,
+                    planned_progress
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    task_id,
+                    project_id,
+                    clean_title,
+                    clean_definition,
+                    clean_action,
+                    owner_id,
+                    max(0.0001, weight),
+                    ordinal,
+                    clean_due,
+                    json.dumps(keyword_list, ensure_ascii=False),
+                    planned,
+                ),
+            )
+            self._normalize_task_weights(connection, project_id)
+        return {"id": task_id, "title": clean_title}
+
     def list_tasks(self, project_id: str | None = None) -> list[dict[str, Any]]:
         project = self.get_project()
         if project is None:
@@ -1130,6 +1366,52 @@ class TeamFlowStore:
             }
             for task in tasks
         ]
+        if gaps:
+            gap = gaps[0]
+            focus = {
+                "kicker": "先抹平信息差",
+                "title": f"把“{gap['claim']}”同步给 {gap['missing_names']}",
+                "body": (
+                    f"这条事实来自 {gap['thread_title']}，"
+                    "关键角色还没有确认知情。"
+                ),
+                "meta": f"已滞后 {gap['lag_label']}",
+                "meta_icon": "clock-3",
+                "url": "/team/sync",
+                "cta": "生成同步卡",
+            }
+        elif pending:
+            candidate = pending[0]
+            focus = {
+                "kicker": "先确认证据",
+                "title": f"确认“{candidate['claim']}”是否真的推进",
+                "body": (
+                    f"目标契合度 {candidate['goal_fit_percent']}%，"
+                    f"归属 {candidate['task_title']}。"
+                ),
+                "meta": f"已等待 {candidate['lag_label']}",
+                "meta_icon": "scan-search",
+                "url": "/team/review",
+                "cta": "进入待确认",
+            }
+        else:
+            lagging = min(
+                tasks,
+                key=lambda task: task["deviation_percent"],
+            )
+            focus = {
+                "kicker": "先补落后任务",
+                "title": lagging["next_action"],
+                "body": (
+                    f"{lagging['title']} 当前证据进度 "
+                    f"{lagging['progress_percent']}%，计划 "
+                    f"{lagging['planned_percent']}%。"
+                ),
+                "meta": f"{lagging['deviation_percent']:+d} 个点",
+                "meta_icon": "trending-down",
+                "url": f"/team/tasks/{lagging['id']}",
+                "cta": "打开任务",
+            }
         return {
             "project": project,
             "members": self.list_members(),
@@ -1144,6 +1426,7 @@ class TeamFlowStore:
             "contributions": contributions,
             "pending": pending,
             "gaps": gaps,
+            "focus": focus,
             "stats": {
                 "message_count": message_count,
                 "accepted_count": accepted_count,
@@ -1763,4 +2046,5 @@ class TeamFlowStore:
                 "rule": "Only accepted extractions contribute; raw messages remain immutable; superseded facts remain historical.",
             },
         }
+
 
