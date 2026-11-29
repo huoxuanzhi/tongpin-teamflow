@@ -1,0 +1,97 @@
+{% extends "team_base.html" %}
+{% block title %}待确认抽取 · 同频{% endblock %}
+{% block eyebrow %}证据审阅 / 模型提出，队长确认{% endblock %}
+{% block page_title %}别让一句“已跑通”直接变成 100%{% endblock %}
+{% block actions %}
+<a class="tf-button ghost" href="/team/inbox">
+  <i data-lucide="messages-square"></i>去沟通抽取
+</a>
+{% endblock %}
+{% block content %}
+<section class="tf-review-intro">
+  <div>
+    <span class="tf-kicker">人工闸门</span>
+    <h2>{{ pending|length }} 条候选还没有改变任何任务进度</h2>
+    <p>每条候选都保留目标归属、契合度、证据强度和原始消息。接受后才进入加权进度，拒绝后也不删除原文。</p>
+  </div>
+  <div class="tf-review-flow">
+    <span><i data-lucide="message-square-text"></i>原始沟通</span>
+    <i data-lucide="arrow-right"></i>
+    <span><i data-lucide="sparkles"></i>候选事实</span>
+    <i data-lucide="arrow-right"></i>
+    <span><i data-lucide="badge-check"></i>人工确认</span>
+    <i data-lucide="arrow-right"></i>
+    <span><i data-lucide="chart-no-axes-column-increasing"></i>进度变化</span>
+  </div>
+</section>
+
+<div class="tf-review-list">
+  {% for item in pending %}
+  <article class="tf-review-card">
+    <div class="tf-review-source">
+      <div class="tf-review-source-head">
+        <span class="tf-avatar {{ item.sender_color }}">{{ item.sender_initials }}</span>
+        <div>
+          <strong>{{ item.sender_name }}</strong>
+          <span>{{ item.sender_role }} · {{ item.thread_title }}</span>
+        </div>
+        <span class="tf-lag"><i data-lucide="timer"></i>{{ item.lag_label }}前</span>
+      </div>
+      <blockquote>{{ item.raw_text }}</blockquote>
+      <div class="tf-raw-note"><i data-lucide="lock-keyhole"></i>原始消息保持逐字不变</div>
+    </div>
+    <div class="tf-review-arrow"><i data-lucide="wand-sparkles"></i></div>
+    <div class="tf-review-candidate">
+      <div class="tf-review-candidate-head">
+        <span class="tf-kind {{ item.kind }}">{{ item.kind_label }}</span>
+        <span class="tf-confidence">
+          召回 {{ item.retrieval_percent }}% · {{ item.judge_provider }}
+        </span>
+      </div>
+      <h3>{{ item.claim }}</h3>
+      <p>{{ item.reason }}</p>
+      <div class="tf-target-box">
+        <span>归属目标</span>
+        <strong>{{ item.task_title }}</strong>
+        <small>负责人 {{ item.owner_name }}</small>
+      </div>
+      <div class="tf-review-scores">
+        <div>
+          <span>目标契合</span>
+          <div><i style="--bar: {{ item.goal_fit_percent }}%"></i></div>
+          <b>{{ item.goal_fit_percent }}%</b>
+        </div>
+        <div>
+          <span>证据强度</span>
+          <div><i style="--bar: {{ (item.evidence_strength * 100)|round }}%"></i></div>
+          <b>{{ (item.evidence_strength * 100)|round }}%</b>
+        </div>
+        <div>
+          <span>建议推进</span>
+          <div><i style="--bar: {{ item.impact_percent }}%"></i></div>
+          <b>+{{ item.impact_percent }}%</b>
+        </div>
+      </div>
+    </div>
+    <div class="tf-review-actions">
+      <form method="post" action="/team/review/{{ item.id }}">
+        <input type="hidden" name="decision" value="rejected">
+        <button class="tf-button ghost" type="submit"><i data-lucide="x"></i>不是推进</button>
+      </form>
+      <form method="post" action="/team/review/{{ item.id }}">
+        <input type="hidden" name="decision" value="accepted">
+        <button class="tf-button primary" type="submit"><i data-lucide="check"></i>确认计入进度</button>
+      </form>
+    </div>
+  </article>
+  {% else %}
+  <section class="tf-empty-state">
+    <span class="tf-empty-icon"><i data-lucide="inbox-check"></i></span>
+    <h2>待确认队列已经清空</h2>
+    <p>新的私聊和群聊抽取会先进入这里，确认前不会改变任务进度。</p>
+    <a class="tf-button primary" href="/team/inbox">查看沟通抽取</a>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}
+

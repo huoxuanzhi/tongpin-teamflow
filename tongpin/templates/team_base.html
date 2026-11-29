@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ page_title or "同频" }} · 小队作战台{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23162126'/%3E%3Cpath d='M17 19h30v7H35v20h-7V26H17z' fill='%238fe0d6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/teamflow.css?v=20261128a">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <div class="tf-shell">
+    <aside class="tf-rail" id="team-rail">
+      <a class="tf-brand" href="/team">
+        <span class="tf-brand-mark">同</span>
+        <span>
+          <strong>同频</strong>
+          <small>小队作战台</small>
+        </span>
+      </a>
+
+      <button class="tf-team-switcher" type="button">
+        <span class="tf-team-cube"><i data-lucide="scan-line"></i></span>
+        <span>
+          <strong>{{ summary.project.title if summary.project else "青禾校赛小队" }}</strong>
+          <small>比赛冲刺 · 4 人</small>
+        </span>
+        <i data-lucide="chevrons-up-down"></i>
+      </button>
+
+      <nav class="tf-nav" aria-label="小队工作台导航">
+        <a class="{% if request.url.path == '/team' %}active{% endif %}" href="/team">
+          <i data-lucide="layout-dashboard"></i><span>作战台</span>
+        </a>
+        <a class="{% if request.url.path.startswith('/team/inbox') %}active{% endif %}" href="/team/inbox">
+          <i data-lucide="messages-square"></i><span>沟通抽取</span>
+        </a>
+        <a class="{% if request.url.path.startswith('/team/review') %}active{% endif %}" href="/team/review">
+          <i data-lucide="inbox"></i><span>待确认</span>
+          {% if summary.stats.pending_count %}
+          <b>{{ summary.stats.pending_count }}</b>
+          {% endif %}
+        </a>
+        <a class="{% if request.url.path.startswith('/team/sync') %}active{% endif %}" href="/team/sync">
+          <i data-lucide="radio-tower"></i><span>信息同步</span>
+          {% if summary.stats.gap_count %}
+          <b class="warn">{{ summary.stats.gap_count }}</b>
+          {% endif %}
+        </a>
+        <a class="{% if request.url.path.startswith('/team/evaluation') %}active{% endif %}" href="/team/evaluation">
+          <i data-lucide="gauge"></i><span>裁判评测</span>
+        </a>
+        <a href="/team/export.json">
+          <i data-lucide="file-json-2"></i><span>证据导出</span>
+        </a>
+      </nav>
+
+      <div class="tf-rail-rule">
+        <i data-lucide="git-branch"></i>
+        <div>
+          <strong>只采纳有证据的推进</strong>
+          <span>原始消息不改写 · 结论可下钻</span>
+        </div>
+      </div>
+
+      <div class="tf-rail-user">
+        <span class="tf-avatar coral">{{ user.display_name[:1] if user else "访" }}</span>
+        <div>
+          <strong>{{ user.display_name if user else "访客" }}</strong>
+          <small>{{ "队长视角" if user else "未登录" }}</small>
+        </div>
+        {% if user %}
+        <form method="post" action="/logout">
+          <button type="submit" aria-label="退出登录" title="退出登录">
+            <i data-lucide="log-out"></i>
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </aside>
+
+    <main class="tf-main">
+      <header class="tf-topbar">
+        <button class="tf-mobile-menu" id="tf-mobile-menu" type="button" aria-label="打开导航" aria-expanded="false">
+          <i data-lucide="menu"></i>
+        </button>
+        <div class="tf-heading">
+          <span class="tf-eyebrow">{% block eyebrow %}青禾校赛小队 / 冲刺周{% endblock %}</span>
+          <h1>{% block page_title %}{{ page_title }}{% endblock %}</h1>
+        </div>
+        <div class="tf-top-actions">
+          {% block actions %}{% endblock %}
+          <a class="tf-icon-button" href="/" title="项目首页" aria-label="项目首页">
+            <i data-lucide="panel-left-close"></i>
+          </a>
+        </div>
+      </header>
+
+      {% if request.query_params.get('message') %}
+      <div class="tf-toast success" role="status">
+        <i data-lucide="circle-check"></i><span>{{ request.query_params.get('message') }}</span>
+      </div>
+      {% endif %}
+      {% if request.query_params.get('error') %}
+      <div class="tf-toast error" role="alert">
+        <i data-lucide="circle-alert"></i><span>{{ request.query_params.get('error') }}</span>
+      </div>
+      {% endif %}
+
+      <div class="tf-content">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+  <div class="tf-mobile-scrim" id="tf-mobile-scrim"></div>
+  <script src="/static/lucide.min.js"></script>
+  <script src="/static/teamflow.js?v=20261128a"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
+

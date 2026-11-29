@@ -1,0 +1,259 @@
+{% extends "team_base.html" %}
+{% block title %}作战台 · 同频{% endblock %}
+{% block eyebrow %}青禾校赛小队 / 冲刺第 3 周{% endblock %}
+{% block page_title %}今天要推进什么{% endblock %}
+{% block actions %}
+<a class="tf-button ghost" href="/team/inbox">
+  <i data-lucide="square-pen"></i>录入沟通
+</a>
+<a class="tf-button primary" href="/team/sync">
+  <i data-lucide="send"></i>处理 {{ summary.stats.gap_count }} 条同步
+</a>
+{% endblock %}
+{% block content %}
+<section class="tf-objective">
+  <div class="tf-objective-copy">
+    <span class="tf-kicker"><i data-lucide="flag"></i>本轮北极星</span>
+    <h2>{{ summary.project.objective }}</h2>
+    <p>{{ summary.project.success_criteria }}</p>
+    <div class="tf-objective-meta">
+      <span><i data-lucide="calendar-clock"></i>12 月 18 日 18:00</span>
+      <span><i data-lucide="user-round-check"></i>{{ summary.project.leader_name }} 总负责</span>
+      <span><i data-lucide="layers-3"></i>{{ summary.stats.task_count }} 个加权目标</span>
+    </div>
+  </div>
+  <div class="tf-hero-progress">
+    <div class="tf-progress-ring" style="--progress: {{ summary.overall_percent }}">
+      <div>
+        <strong>{{ summary.overall_percent }}<small>%</small></strong>
+        <span>加权完成度</span>
+      </div>
+    </div>
+    <div class="tf-hero-progress-side">
+      <span class="tf-live"><i></i>实时汇总</span>
+      <strong>{{ summary.stats.accepted_count }} 条已确认证据</strong>
+      <small>计划 {{ summary.planned_percent }}% · 证据进度 {{ summary.overall_percent }}% · {{ "%+d"|format(summary.deviation_percent) }} 个点</small>
+    </div>
+  </div>
+</section>
+
+<section class="tf-game-track" aria-label="项目阶段">
+  <div class="tf-track-head">
+    <div>
+      <span class="tf-kicker">推进轨</span>
+      <h2>把目标拆成能看懂的关卡</h2>
+    </div>
+    <span class="tf-track-note">进度按任务权重计算，不按聊天条数计算</span>
+  </div>
+  <div class="tf-track">
+    {% set stages = [(0, "校准方向"), (25, "闭环成型"), (50, "证据齐备"), (75, "彩排收口"), (100, "路演就绪")] %}
+    {% for value, label in stages %}
+    <div class="tf-track-stop {% if summary.overall_percent >= value %}reached{% endif %}">
+      <span class="tf-track-dot">{% if summary.overall_percent >= value %}<i data-lucide="check"></i>{% endif %}</span>
+      <strong>{{ value }}%</strong>
+      <small>{{ label }}</small>
+    </div>
+    {% endfor %}
+    <div class="tf-track-fill" style="--track-progress: {{ summary.overall_percent }}%"></div>
+    <div class="tf-track-plan" style="--track-plan: {{ summary.planned_percent }}%">
+      <span>计划</span>
+    </div>
+    <div class="tf-track-runner" style="--track-progress: {{ summary.overall_percent }}%">
+      <i data-lucide="rocket"></i>
+    </div>
+  </div>
+</section>
+
+<section class="tf-metrics">
+  <article class="tf-metric">
+    <span class="tf-metric-icon blue"><i data-lucide="database-zap"></i></span>
+    <div><strong>{{ summary.stats.accepted_count }}</strong><span>已确认推进证据</span></div>
+    <small>AI 候选需人工确认</small>
+  </article>
+  <article class="tf-metric">
+    <span class="tf-metric-icon coral"><i data-lucide="hourglass"></i></span>
+    <div><strong>{{ summary.stats.gap_count }}</strong><span>条跨角色信息时差</span></div>
+    <small>决策未到达受影响成员</small>
+  </article>
+  <article class="tf-metric">
+    <span class="tf-metric-icon amber"><i data-lucide="list-filter"></i></span>
+    <div><strong>{{ summary.stats.pending_count }}</strong><span>条候选待确认</span></div>
+    <small>确认前不会改变进度</small>
+  </article>
+  <article class="tf-metric">
+    <span class="tf-metric-icon green"><i data-lucide="alarm-clock-check"></i></span>
+    <div><strong>{{ summary.stats.avg_gap_label }}</strong><span>平均知情延迟</span></div>
+    <small>事实生效到关键角色知情</small>
+  </article>
+</section>
+
+<div class="tf-dashboard-grid">
+  <section class="tf-panel tf-task-panel">
+    <div class="tf-panel-head">
+      <div>
+        <span class="tf-kicker">目标树</span>
+        <h2>五条战线，权重不一样</h2>
+      </div>
+      <a class="tf-text-link" href="/team/review">
+        查看待确认 <i data-lucide="arrow-up-right"></i>
+      </a>
+    </div>
+    <div class="tf-task-list">
+      {% for task in summary.tasks %}
+      <a class="tf-task-row" href="/team/tasks/{{ task.id }}">
+        <div class="tf-task-index">{{ "%02d"|format(loop.index) }}</div>
+        <div class="tf-task-main">
+          <div class="tf-task-title-line">
+            <strong>{{ task.title }}</strong>
+            <span class="tf-stage">{{ task.stage }}</span>
+          </div>
+          <p>{{ task.next_action }}</p>
+          <div class="tf-task-meta">
+            <span class="tf-person">
+              <span class="tf-avatar tiny {{ task.owner_color }}">{{ task.owner_initials }}</span>
+              {{ task.owner_name }} · {{ task.owner_role }}
+            </span>
+            <span><i data-lucide="scale"></i>权重 {{ task.weight_percent }}%</span>
+            <span><i data-lucide="file-check-2"></i>{{ task.accepted_count }} 条证据</span>
+            {% if task.historical_facts %}
+            <span><i data-lucide="history"></i>{{ task.historical_facts|length }} 条历史版本</span>
+            {% endif %}
+          </div>
+          <div class="tf-progress-line">
+            <span style="--bar: {{ task.progress_percent }}%"></span>
+            <i class="tf-plan-marker" style="--plan: {{ task.planned_percent }}%" title="计划 {{ task.planned_percent }}%"></i>
+          </div>
+        </div>
+        <div class="tf-task-score">
+          <strong>{{ task.progress_percent }}%</strong>
+          <small class="{% if task.deviation_percent < -3 %}late{% endif %}">
+            {{ task.schedule_state }} {{ "%+d"|format(task.deviation_percent) }}
+          </small>
+          <i data-lucide="chevron-right"></i>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <aside class="tf-side-stack">
+    <section class="tf-panel tf-gap-panel">
+      <div class="tf-panel-head compact">
+        <div>
+          <span class="tf-kicker danger">时间差雷达</span>
+          <h2>谁知道，谁还不知道</h2>
+        </div>
+        <span class="tf-count-badge warn">{{ summary.gaps|length }}</span>
+      </div>
+      <div class="tf-gap-list">
+        {% for gap in summary.gaps[:3] %}
+        <article class="tf-gap-item">
+          <div class="tf-gap-top">
+            <span class="tf-kind {{ gap.kind }}">{{ gap.kind_label }}</span>
+            <span class="tf-lag"><i data-lucide="timer"></i>{{ gap.lag_label }}</span>
+          </div>
+          <strong>{{ gap.claim }}</strong>
+          <p>{{ gap.thread_title }} → {{ gap.task_title }}</p>
+          <div class="tf-gap-people">
+            <span>{{ gap.sender_name }} 已知道</span>
+            <i data-lucide="arrow-right"></i>
+            <span class="missing">
+              {{ gap.missing_names }} {{ "等待确认" if gap.sync_state == "待确认" else "尚未同步" }}
+            </span>
+          </div>
+          <form method="post" action="/team/sync/{{ gap.id }}">
+            <button class="tf-mini-button" type="submit">
+              <i data-lucide="send"></i>生成同步卡
+            </button>
+          </form>
+        </article>
+        {% else %}
+        <div class="tf-empty compact">
+          <i data-lucide="radio-tower"></i>
+          <strong>关键决定都已同步</strong>
+        </div>
+        {% endfor %}
+      </div>
+      <a class="tf-panel-footer-link" href="/team/sync">
+        查看全部信息时差 <i data-lucide="arrow-right"></i>
+      </a>
+    </section>
+
+    <section class="tf-panel tf-contribution-panel">
+      <div class="tf-panel-head compact">
+        <div>
+          <span class="tf-kicker">为什么是 {{ summary.overall_percent }}%</span>
+          <h2>加权贡献拆解</h2>
+        </div>
+      </div>
+      <div class="tf-contribution-list">
+        {% for item in summary.contributions %}
+        <div class="tf-contribution-row">
+          <div>
+            <strong>{{ item.title }}</strong>
+            <span>{{ item.weight_percent }}% 权重 × {{ item.progress_percent }}% 完成</span>
+          </div>
+          <b>+{{ item.contribution_percent }}</b>
+          <div class="tf-contribution-bar">
+            <span style="--bar: {{ (item.contribution_percent / (summary.overall_percent or 1) * 100)|round }}%"></span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="tf-formula">
+        <span>计算口径</span>
+        <code>Σ(权重 × 已确认进度) ÷ Σ权重</code>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<section class="tf-panel tf-recent-panel">
+  <div class="tf-panel-head">
+    <div>
+      <span class="tf-kicker">刚刚发生</span>
+      <h2>被重新加工、但没丢掉原文的沟通</h2>
+    </div>
+    <a class="tf-text-link" href="/team/inbox">
+      打开沟通抽取 <i data-lucide="arrow-up-right"></i>
+    </a>
+  </div>
+  <div class="tf-recent-grid">
+    {% for item in summary.pending[:2] %}
+    <article class="tf-recent-card">
+      <div class="tf-recent-source">
+        <span class="tf-avatar small {{ item.sender_color }}">{{ item.sender_initials }}</span>
+        <div><strong>{{ item.sender_name }}</strong><small>{{ item.thread_title }}</small></div>
+        <span class="tf-kind {{ item.kind }}">{{ item.kind_label }}</span>
+      </div>
+      <blockquote>{{ item.raw_text }}</blockquote>
+      <div class="tf-extract-result">
+        <span><i data-lucide="sparkles"></i>AI 抽取</span>
+        <strong>{{ item.claim }}</strong>
+        <small>目标契合 {{ item.goal_fit_percent }}% · 预计推进 {{ item.impact_percent }}%</small>
+      </div>
+      <a class="tf-card-action" href="/team/review">去确认 <i data-lucide="arrow-right"></i></a>
+    </article>
+    {% else %}
+    <div class="tf-empty">
+      <i data-lucide="badge-check"></i>
+      <strong>没有待确认内容</strong>
+      <span>新的私聊和群聊会进入证据审阅队列。</span>
+    </div>
+    {% endfor %}
+    <article class="tf-next-card">
+      <span class="tf-kicker">下一件最该做的事</span>
+      <h3>把“技术 × 运营”的指标决定同步给队长</h3>
+      <p>队长视角仍停留在旧试点口径。先补这一条，避免路演材料与埋点方案分叉。</p>
+      <div class="tf-next-meta">
+        <span><i data-lucide="clock-3"></i>已滞后 {{ summary.gaps[0].lag_label if summary.gaps else "0 分钟" }}</span>
+        <span><i data-lucide="users"></i>{{ summary.gaps[0].missing_names if summary.gaps else "全员"}}</span>
+      </div>
+      <a class="tf-button primary small" href="/team/sync">
+        <i data-lucide="radio-tower"></i>生成同步卡
+      </a>
+    </article>
+  </div>
+</section>
+{% endblock %}
+

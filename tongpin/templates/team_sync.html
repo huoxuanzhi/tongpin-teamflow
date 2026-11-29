@@ -1,0 +1,104 @@
+{% extends "team_base.html" %}
+{% block title %}信息同步 · 同频{% endblock %}
+{% block eyebrow %}时间差 / 已确认推进但未到达关键成员{% endblock %}
+{% block page_title %}抹平决定到达的时间差{% endblock %}
+{% block actions %}
+<a class="tf-button ghost" href="/team/export.json">
+  <i data-lucide="file-json-2"></i>导出全量证据
+</a>
+{% endblock %}
+{% block content %}
+<section class="tf-sync-hero">
+  <div>
+    <span class="tf-kicker danger"><i data-lucide="radio-tower"></i>时间差雷达</span>
+    <h2>{{ gaps|length }} 条已确认推进，仍缺关键角色知情</h2>
+    <p>问题不是“群里发没发”，而是负责验收的人和实际做决定的人是否拿到同一版事实。同步后，任务状态不会变，但会补上谁在何时知情。</p>
+  </div>
+  <div class="tf-sync-hero-stats">
+    <div><strong>{{ summary.stats.gap_count }}</strong><span>未同步</span></div>
+    <div><strong>{{ summary.stats.accepted_count }}</strong><span>已确认证据</span></div>
+    <div><strong>{{ summary.members|length }}</strong><span>受影响成员</span></div>
+  </div>
+</section>
+
+<div class="tf-sync-list">
+  {% for gap in gaps %}
+  <article class="tf-sync-card">
+    <div class="tf-sync-card-head">
+      <div class="tf-sync-type">
+        <span class="tf-kind {{ gap.kind }}">{{ gap.kind_label }}</span>
+        <span class="tf-lag"><i data-lucide="timer"></i>已滞后 {{ gap.lag_label }}</span>
+      </div>
+      <span class="tf-sync-route">{{ gap.sender_name }} → {{ gap.missing_names }}</span>
+    </div>
+    <div class="tf-sync-card-grid">
+      <div class="tf-sync-fact">
+        <span>已经发生的事实</span>
+        <h3>{{ gap.claim }}</h3>
+        <div class="tf-sync-source">
+          <span class="tf-avatar tiny {{ gap.sender_color }}">{{ gap.sender_initials }}</span>
+          <span>{{ gap.sender_name }} · {{ gap.thread_title }} · {{ gap.sent_at|bjtime }}</span>
+        </div>
+        <details class="tf-source-drawer">
+          <summary>查看原始消息 <i data-lucide="chevron-down"></i></summary>
+          <blockquote>{{ gap.raw_text }}</blockquote>
+        </details>
+      </div>
+      <div class="tf-sync-brief">
+        <span>同步卡预览</span>
+        <div class="tf-sync-message">
+          <strong>【需要你知道的变化】{{ gap.task_title }}</strong>
+          <p>{{ gap.claim }}</p>
+          <p>这条变化来自 {{ gap.thread_title }}，已由系统确认。收到后请在任务页确认没有异议。</p>
+          <small>{{ gap.missing_names }} · 目标契合 {{ gap.goal_fit_percent }}%</small>
+        </div>
+        <div class="tf-sync-actions">
+          {% if gap.sync_state == "待确认" %}
+          <form method="post" action="/team/sync/{{ gap.id }}/acknowledge">
+            <button class="tf-button primary" type="submit"><i data-lucide="badge-check"></i>确认已知情</button>
+          </form>
+          {% else %}
+          <form method="post" action="/team/sync/{{ gap.id }}">
+            <button class="tf-button primary" type="submit"><i data-lucide="send"></i>标记已送达</button>
+          </form>
+          {% endif %}
+          <a class="tf-button ghost" href="/team/tasks/{{ gap.task_id }}">
+            <i data-lucide="file-text"></i>打开任务
+          </a>
+        </div>
+      </div>
+      <div class="tf-sync-recipients">
+        <span>还需要知道</span>
+        {% for person in gap.missing_people %}
+        <div class="tf-recipient">
+          <span class="tf-avatar small {{ person.color }}">{{ person.initials }}</span>
+          <div><strong>{{ person.name }}</strong><small>{{ person.role_label }} · {{ person.sync_status }}</small></div>
+          <span class="tf-unread-dot"></span>
+        </div>
+        {% endfor %}
+        <p>成员确认收到后，系统才会把这条证据移出时间差雷达。</p>
+      </div>
+    </div>
+  </article>
+  {% else %}
+  <section class="tf-empty-state">
+    <span class="tf-empty-icon"><i data-lucide="radio-tower"></i></span>
+    <h2>没有未同步的关键变化</h2>
+    <p>所有已确认的决定都已经到达任务负责人和队长。</p>
+    <a class="tf-button primary" href="/team">返回作战台</a>
+  </section>
+  {% endfor %}
+</div>
+
+<section class="tf-data-export">
+  <div>
+    <span class="tf-kicker">可迁移数据</span>
+    <h2>项目、任务、群聊、私聊、抽取结果和派生进度一起导出</h2>
+    <p>JSON 保留原始消息 ID、抽取前后分值、确认状态与同步状态。以后换模型或换系统，都能重新计算，不需要再从截图里倒推。</p>
+  </div>
+  <a class="tf-button primary" href="/team/export.json">
+    <i data-lucide="download"></i>下载 teamflow-evidence.json
+  </a>
+</section>
+{% endblock %}
+

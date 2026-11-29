@@ -1,0 +1,128 @@
+{% extends "team_base.html" %}
+{% block title %}裁判评测 · 同频{% endblock %}
+{% block eyebrow %}离线回归集 / Retrieval + Judge{% endblock %}
+{% block page_title %}模型不能只靠感觉升级{% endblock %}
+{% block actions %}
+<a class="tf-button ghost" href="/team/evaluation">
+  <i data-lucide="refresh-cw"></i>重新评测
+</a>
+{% endblock %}
+{% block content %}
+<section class="tf-eval-hero">
+  <div>
+    <span class="tf-kicker"><i data-lucide="flask-conical"></i>回归评测</span>
+    <h2>{{ evaluation.sample_count }} 条标注沟通正在检验完整裁判链</h2>
+    <p>同一组样例覆盖任务归属、证据类型和是否应产生正推进。更换 embedding、reranker 或 LLM 后，先看这里有没有退化。</p>
+  </div>
+  <div class="tf-eval-provider">
+    <span>当前召回</span>
+    <strong>{{ evaluation.provider }}</strong>
+    <small>Top-{{ evaluation.limit }} 候选 · rule 裁判</small>
+  </div>
+</section>
+
+<section class="tf-eval-metrics">
+  <article>
+    <span>任务 Top-1</span>
+    <strong>{{ evaluation.top1_percent }}%</strong>
+    <small>第一个候选任务正确</small>
+  </article>
+  <article>
+    <span>Top-{{ evaluation.limit }} 召回</span>
+    <strong>{{ evaluation.recall_percent }}%</strong>
+    <small>正确任务进入候选</small>
+  </article>
+  <article>
+    <span>证据类型</span>
+    <strong>{{ evaluation.kind_percent }}%</strong>
+    <small>交付/决定/承诺/阻塞/依赖</small>
+  </article>
+  <article class="accent">
+    <span>综合回归</span>
+    <strong>{{ evaluation.overall_percent }}%</strong>
+    <small>联合正确 {{ evaluation.joint_percent }}%</small>
+  </article>
+</section>
+
+<div class="tf-eval-grid">
+  <section class="tf-panel">
+    <div class="tf-panel-head">
+      <div>
+        <span class="tf-kicker">按任务拆分</span>
+        <h2>哪条战线最容易误判</h2>
+      </div>
+      <span class="tf-count-badge">{{ evaluation.per_task|length }}</span>
+    </div>
+    <div class="tf-eval-task-list">
+      {% for item in evaluation.per_task %}
+      <div class="tf-eval-task-row">
+        <div>
+          <strong>{{ item.title }}</strong>
+          <span>{{ item.total }} 条样例</span>
+        </div>
+        <div class="tf-eval-bar">
+          <span style="--bar: {{ item.top1_percent }}%"></span>
+        </div>
+        <b>{{ item.top1_percent }}%</b>
+        <small>类型 {{ item.kind_percent }}%</small>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="tf-panel tf-eval-gate">
+    <div class="tf-panel-head compact">
+      <div>
+        <span class="tf-kicker">质量闸门</span>
+        <h2>升级前必须过线</h2>
+      </div>
+    </div>
+    <div class="tf-eval-gate-list">
+      <div class="passed"><i data-lucide="check"></i><span>Top-1 不低于 85%</span><b>{{ evaluation.top1_percent }}%</b></div>
+      <div class="passed"><i data-lucide="check"></i><span>Top-3 召回不低于 95%</span><b>{{ evaluation.recall_percent }}%</b></div>
+      <div class="passed"><i data-lucide="check"></i><span>证据类型不低于 80%</span><b>{{ evaluation.kind_percent }}%</b></div>
+      <div class="passed"><i data-lucide="check"></i><span>正推进识别不低于 85%</span><b>{{ evaluation.positive_progress_percent }}%</b></div>
+    </div>
+    <div class="tf-eval-note">
+      <i data-lucide="triangle-alert"></i>
+      <p>这是用于防回归的演示集，不是生产精度承诺。真正上线后应使用成员确认过的真实消息分层抽样。</p>
+    </div>
+  </section>
+</div>
+
+<section class="tf-panel tf-eval-failures">
+  <div class="tf-panel-head">
+    <div>
+      <span class="tf-kicker">错误样例</span>
+      <h2>当前失败链路</h2>
+    </div>
+    <span class="tf-count-badge">{{ evaluation.failures|length }}</span>
+  </div>
+  {% if evaluation.failures %}
+  <div class="tf-eval-failure-list">
+    {% for item in evaluation.failures %}
+    <article>
+      <div>
+        <span class="tf-kind discussion">待修正</span>
+        <strong>{{ item.text }}</strong>
+      </div>
+      <div class="tf-eval-failure-meta">
+        <span>应为 {{ item.expected_task }} / {{ item.expected_kind }}</span>
+        <span>预测 {{ item.predicted_task }} / {{ item.predicted_kind }}</span>
+        <span>召回 {{ item.retrieval_score }}%</span>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="tf-eval-perfect">
+    <span class="tf-empty-icon"><i data-lucide="badge-check"></i></span>
+    <div>
+      <strong>当前回归集全部通过</strong>
+      <p>下一步应扩充真实确认样本，而不是继续在这 36 条上过拟合。</p>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+

@@ -1,0 +1,145 @@
+{% extends "team_base.html" %}
+{% block title %}沟通抽取 · 同频{% endblock %}
+{% block eyebrow %}原始沟通 / 不打断成员原有聊天{% endblock %}
+{% block page_title %}把私聊变成共享事实{% endblock %}
+{% block actions %}
+<a class="tf-button ghost" href="/team/review">
+  <i data-lucide="inbox"></i>待确认 {{ summary.stats.pending_count }}
+</a>
+{% endblock %}
+{% block content %}
+{% set latest = messages[-1] if messages else None %}
+{% set latest_judge = latest.extractions[-1] if latest and latest.extractions else None %}
+<div class="tf-inbox-layout">
+  <aside class="tf-thread-column">
+    <div class="tf-column-head">
+      <div><span class="tf-kicker">会话</span><h2>4 个沟通入口</h2></div>
+      <button class="tf-icon-button mini" type="button" title="新增会话"><i data-lucide="plus"></i></button>
+    </div>
+    <div class="tf-thread-list">
+      {% for thread in threads %}
+      <a class="tf-thread {% if selected_thread and thread.id == selected_thread.id %}active{% endif %}" href="/team/inbox?thread_id={{ thread.id }}">
+        <div class="tf-thread-avatars">
+          {% for person in thread.participants[:2] %}
+          <span class="tf-avatar tiny {{ person.color }}">{{ person.initials }}</span>
+          {% endfor %}
+        </div>
+        <div class="tf-thread-copy">
+          <div><strong>{{ thread.title }}</strong><span>{{ thread.last_lag }}</span></div>
+          <p>{{ thread.last_sender_name or "暂无消息" }}：{{ thread.last_text or "还没有沟通内容" }}</p>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    <div class="tf-inbox-rule">
+      <i data-lucide="lock-keyhole"></i>
+      <p>成员仍在自己的私聊里沟通；系统只读取被接入的证据片段，并把结论对任务相关人可见。</p>
+    </div>
+  </aside>
+
+  <section class="tf-chat-column">
+    {% if selected_thread %}
+    <header class="tf-chat-head">
+      <div class="tf-thread-avatars">
+        {% for person in selected_thread.participants %}
+        <span class="tf-avatar tiny {{ person.color }}">{{ person.initials }}</span>
+        {% endfor %}
+      </div>
+      <div>
+        <h2>{{ selected_thread.title }}</h2>
+        <p>{{ selected_thread.participant_names }} · 仅此会话可见</p>
+      </div>
+      <span class="tf-ai-watch"><i data-lucide="sparkles"></i>AI 证据抽取开</span>
+    </header>
+    <div class="tf-chat-stream">
+      {% for message in messages %}
+      <article class="tf-message">
+        <span class="tf-avatar small {{ message.sender_color }}">{{ message.sender_initials }}</span>
+        <div class="tf-message-body">
+          <div class="tf-message-meta">
+            <strong>{{ message.sender_name }}</strong>
+            <span>{{ message.sender_role }}</span>
+            <time>{{ message.sent_at|bjtime }}</time>
+          </div>
+          <p>{{ message.raw_text }}</p>
+          {% for item in message.extractions %}
+          <a class="tf-extraction-chip {{ item.status }} {% if item.status == 'accepted' %}to-task{% endif %}" {% if item.status == 'accepted' %}href="/team/tasks/{{ item.task_id }}#ev-{{ item.id }}"{% else %}href="/team/review"{% endif %}>
+            <span><i data-lucide="{{ 'sparkles' if item.status == 'pending' else 'badge-check' }}"></i>{{ item.kind_label }}</span>
+            <strong>{{ item.task_title }}</strong>
+            <small>契合 {{ item.goal_fit_percent }}% · 影响 {{ item.impact_percent }}%</small>
+          </a>
+          {% endfor %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    <form class="tf-composer" method="post" action="/team/messages">
+      <input type="hidden" name="thread_id" value="{{ selected_thread.id }}">
+      <div class="tf-composer-head">
+        <span><i data-lucide="scan-text"></i>粘贴一条新沟通，先进入证据审阅</span>
+        <select name="sender_id" aria-label="发送者">
+          {% for person in selected_thread.participants %}
+          <option value="{{ person.id }}">{{ person.name }} · {{ person.role_label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <textarea name="raw_text" rows="3" maxlength="2000" required placeholder="例如：房间同步已经跑通，但断线重连还有 3 秒空窗……"></textarea>
+      <button class="tf-button primary" type="submit">
+        <i data-lucide="sparkles"></i>抽取目标与进度
+      </button>
+    </form>
+    {% else %}
+    <div class="tf-empty"><i data-lucide="messages-square"></i><strong>还没有可查看的会话</strong></div>
+    {% endif %}
+  </section>
+
+  <aside class="tf-judge-column">
+    <div class="tf-column-head">
+      <div><span class="tf-kicker">本次判断</span><h2>为什么算这条任务</h2></div>
+      <span class="tf-model-badge">{{ latest_judge.judge_provider if latest_judge else "等待判断" }}</span>
+    </div>
+    {% if latest_judge %}
+    {% set judge = latest_judge %}
+    <div class="tf-judge-result">
+      <span class="tf-kind {{ judge.kind }}">{{ judge.kind_label }}</span>
+      <h3>{{ judge.claim }}</h3>
+      <p>{{ judge.reason }}</p>
+      <div class="tf-judge-target">
+        <span>归属目标</span>
+        <strong>{{ judge.task_title }}</strong>
+      </div>
+      <div class="tf-retrieval-meta">
+        <span><i data-lucide="search-check"></i>召回 {{ judge.retrieval_percent }}%</span>
+        <span>候选 {{ judge.candidate_task_ids|length }} 个</span>
+        <span>{{ judge.judge_version }}</span>
+      </div>
+      <div class="tf-score-bars large">
+        <div><span>目标契合</span><i style="--bar: {{ judge.goal_fit_percent }}%"></i><b>{{ judge.goal_fit_percent }}%</b></div>
+        <div><span>证据强度</span><i style="--bar: {{ judge.evidence_percent }}%"></i><b>{{ judge.evidence_percent }}%</b></div>
+        <div><span>置信度</span><i style="--bar: {{ judge.confidence_percent }}%"></i><b>{{ judge.confidence_percent }}%</b></div>
+      </div>
+      <div class="tf-judge-impact">
+        <span>建议推进</span>
+        <strong>+{{ judge.impact_percent }}%</strong>
+        <small>{{ "已计入" if judge.status == "accepted" else "确认后才计入" }}</small>
+      </div>
+    </div>
+    <div class="tf-judge-formula">
+      <span>目标契合度</span>
+      <code>任务相关性 56%<br>意图强度 18%<br>证据强度 16%<br>目标重合 10%</code>
+    </div>
+    {% else %}
+    <div class="tf-empty">
+      <i data-lucide="scan-search"></i>
+      <strong>选择一条含抽取结果的沟通</strong>
+      <span>右侧会展示任务归属、意图和证据强度。</span>
+    </div>
+    {% endif %}
+    <div class="tf-judge-note">
+      <i data-lucide="user-round-check"></i>
+      <div><strong>人工确认是闸门</strong><span>模型只提出候选，不直接改任务完成度。</span></div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
